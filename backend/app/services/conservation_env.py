@@ -1,6 +1,11 @@
-"""保存环境 -- 文物保存环境监测。关联修复后的文物，检测温湿度和光照。"""
+"""保存环境 -- 文物保存环境监测。关联修复后的文物，检测温湿度和光照。
+
+读数存量已版本化：含单位字符串迁移为「可读的源单位 + 标准读数」结构，
+迁移凭据、修复验收与值班校正由 app.readings_store 持久化，本服务做领域分派。
+"""
 from __future__ import annotations
 from typing import Any
+from app.readings_store import readings_store
 from app.services.base import BaseModuleService
 from app.store import store
 
@@ -40,3 +45,64 @@ class ConservationEnvService(BaseModuleService):
             "total_abnormal": sum(1 for r in rows if r.get("status") in ("已超标", "持续异常")),
             "by_space": by_space, "alerts": alerts,
         }
+
+    # ---- 读数存量换版（含单位字符串 → 源单位 + 标准读数） ----
+
+    def migration_state(self) -> dict[str, Any]:
+        return readings_store.migration_state()
+
+    def start_migration(self, batch_size: int = 10) -> dict[str, Any]:
+        return readings_store.start_migration(batch_size)
+
+    def pause_migration(self) -> dict[str, Any]:
+        return readings_store.pause_migration()
+
+    def rollback_migration(self) -> dict[str, Any]:
+        return readings_store.rollback()
+
+    # ---- 兼容查询 / 待核 / 凭据复核 ----
+
+    def compat_readings(self, record_id: int | None = None) -> dict[str, Any]:
+        return readings_store.compat_readings(record_id)
+
+    def pending_review(self) -> dict[str, Any]:
+        return readings_store.pending_review()
+
+    def voucher(self, voucher_id: str) -> dict[str, Any] | None:
+        return readings_store.voucher(voucher_id)
+
+    def vouchers_for(self, record_id: int) -> list[dict[str, Any]]:
+        return readings_store.vouchers_for(record_id)
+
+    # ---- 修复验收 ----
+
+    def sign_acceptance(
+        self, restoration_id: int, env_record_id: int, field: str = "温度读数"
+    ) -> tuple[dict[str, Any] | None, str]:
+        return readings_store.sign_acceptance(restoration_id, env_record_id, field)
+
+    def acceptance(self, acceptance_id: int) -> dict[str, Any] | None:
+        return readings_store.acceptance(acceptance_id)
+
+    def acceptances(self, restoration_id: int | None = None) -> list[dict[str, Any]]:
+        return readings_store.acceptances(restoration_id)
+
+    # ---- 值班记录校正 ----
+
+    def submit_correction(
+        self,
+        env_record_id: int,
+        measure_point: str,
+        period: str,
+        text: str,
+        field: str = "温度读数",
+    ) -> tuple[dict[str, Any] | None, str, bool]:
+        return readings_store.submit_correction(
+            env_record_id, measure_point, period, text, field
+        )
+
+    def adopt_correction(self, correction_id: int) -> tuple[dict[str, Any] | None, str]:
+        return readings_store.adopt_correction(correction_id)
+
+    def corrections(self) -> dict[str, Any]:
+        return readings_store.corrections()

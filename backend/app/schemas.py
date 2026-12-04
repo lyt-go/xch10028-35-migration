@@ -29,3 +29,24 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+
+
+# ---- 保存环境读数迁移 / 修复验收 ----
+
+
+class MigrationStartPayload(BaseModel):
+    batch_size: int = 10
+
+
+class AcceptancePayload(BaseModel):
+    restoration_id: int
+    env_record_id: int
+    field: str = "温度读数"
+
+
+class CorrectionPayload(BaseModel):
+    env_record_id: int
+    measure_point: str
+    period: str
+    text: str
+    field: str = "温度读数"

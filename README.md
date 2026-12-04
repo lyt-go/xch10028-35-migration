@@ -75,3 +75,25 @@ npm run dev
 - 各模块的校验和状态流转位于对应的服务文件中。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 保存环境读数存量换版
+
+`conservation_env` 的温湿度/光照读数由含单位字符串（如 `68°F`）迁移为
+「可读的源单位 + 标准读数」结构（温度统一到 °C）。存量按版本管理，
+迁移凭据、修复验收与值班校正持久化在 `app/readings_store.py` 的独立表中：
+
+- `POST /api/conservation-env/migration/start` 启动/继续换版（分批，`batch_size` 可调）
+- `POST /api/conservation-env/migration/pause` 暂停；`POST .../migration/rollback` 回切上一版
+- `GET  /api/conservation-env/migration/state` 版本与进度
+- `GET  /api/conservation-env/compat-readings` 当前版本兼容读数视图（仅转换成功记录）
+- `GET  /api/conservation-env/pending-review` 无单位值/解析失败的待核读数及办理原因（回切前后可查）
+- `GET  /api/conservation-env/vouchers/{id}`、`GET .../vouchers?record_id=` 迁移凭据复核
+- `POST /api/conservation-env/acceptances` 办理修复验收（采用值快照随验收保存）
+- `GET  /api/conservation-env/acceptances/{id}` 已签验收实际值与凭据链
+- `POST /api/conservation-env/corrections` 值班记录补报校正（按测点+监测时段幂等）
+- `POST /api/conservation-env/corrections/{id}/adopt` 采纳校正（之后的验收用新值，已签验收不变）
+
+规则：未决校正不影响验收；转换失败的读数留在待核，进不了兼容查询，
+也不能作为验收证据；暂停/回切后复投原校正不会重复增加监测时段。
+场景验证：`cd backend && .venv/bin/python scripts/verify_env_migration.py`
+（使用独立临时库，覆盖 68°F→20°C 签署、69.8°F→21°C 校正、回切复投等 43 项检查）。
